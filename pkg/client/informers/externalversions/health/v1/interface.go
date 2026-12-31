@@ -24,8 +24,8 @@ import (
 
 // Interface provides access to all the informers in this group version.
 type Interface interface {
-	// Healths returns a HealthInformer.
-	Healths() HealthInformer
+	// Healths returns a TypedHealthInformer.
+	Healths() TypedHealthInformer
 }
 
 type version struct {
@@ -39,7 +39,7 @@ func New(f internalinterfaces.SharedInformerFactory, namespace string, tweakList
 	return &version{factory: f, namespace: namespace, tweakListOptions: tweakListOptions}
 }
 
-// Healths returns a HealthInformer.
-func (v *version) Healths() HealthInformer {
+// Healths returns a TypedHealthInformer.
+func (v *version) Healths() TypedHealthInformer {
 	return &healthInformer{factory: v.factory, namespace: v.namespace, tweakListOptions: v.tweakListOptions}
 }

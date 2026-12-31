@@ -19,42 +19,55 @@ limitations under the License.
 package v1
 
 import (
-	v1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
-	"github.com/jenting/k8s-crd-example/pkg/client/clientset/versioned/scheme"
-	serializer "k8s.io/apimachinery/pkg/runtime/serializer"
+	http "net/http"
+
+	healthv1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
+	scheme "github.com/jenting/k8s-crd-example/pkg/client/clientset/versioned/scheme"
 	rest "k8s.io/client-go/rest"
 )
 
-type jentingV1Interface interface {
+type JentingV1Interface interface {
 	RESTClient() rest.Interface
 	HealthsGetter
 }
 
-// jentingV1Client is used to interact with features provided by the jenting.io group.
-type jentingV1Client struct {
+// JentingV1Client is used to interact with features provided by the jenting.io group.
+type JentingV1Client struct {
 	restClient rest.Interface
 }
 
-func (c *jentingV1Client) Healths(namespace string) HealthInterface {
+func (c *JentingV1Client) Healths(namespace string) HealthInterface {
 	return newHealths(c, namespace)
 }
 
-// NewForConfig creates a new jentingV1Client for the given config.
-func NewForConfig(c *rest.Config) (*jentingV1Client, error) {
+// NewForConfig creates a new JentingV1Client for the given config.
+// NewForConfig is equivalent to NewForConfigAndClient(c, httpClient),
+// where httpClient was generated with rest.HTTPClientFor(c).
+func NewForConfig(c *rest.Config) (*JentingV1Client, error) {
 	config := *c
-	if err := setConfigDefaults(&config); err != nil {
-		return nil, err
-	}
-	client, err := rest.RESTClientFor(&config)
+	setConfigDefaults(&config)
+	httpClient, err := rest.HTTPClientFor(&config)
 	if err != nil {
 		return nil, err
 	}
-	return &jentingV1Client{client}, nil
+	return NewForConfigAndClient(&config, httpClient)
 }
 
-// NewForConfigOrDie creates a new jentingV1Client for the given config and
+// NewForConfigAndClient creates a new JentingV1Client for the given config and http client.
+// Note the http client provided takes precedence over the configured transport values.
+func NewForConfigAndClient(c *rest.Config, h *http.Client) (*JentingV1Client, error) {
+	config := *c
+	setConfigDefaults(&config)
+	client, err := rest.RESTClientForConfigAndClient(&config, h)
+	if err != nil {
+		return nil, err
+	}
+	return &JentingV1Client{client}, nil
+}
+
+// NewForConfigOrDie creates a new JentingV1Client for the given config and
 // panics if there is an error in the config.
-func NewForConfigOrDie(c *rest.Config) *jentingV1Client {
+func NewForConfigOrDie(c *rest.Config) *JentingV1Client {
 	client, err := NewForConfig(c)
 	if err != nil {
 		panic(err)
@@ -62,27 +75,27 @@ func NewForConfigOrDie(c *rest.Config) *jentingV1Client {
 	return client
 }
 
-// New creates a new jentingV1Client for the given RESTClient.
-func New(c rest.Interface) *jentingV1Client {
-	return &jentingV1Client{c}
+// New creates a new JentingV1Client for the given RESTClient.
+func New(c rest.Interface) *JentingV1Client {
+	return &JentingV1Client{c}
 }
 
-func setConfigDefaults(config *rest.Config) error {
-	gv := v1.SchemeGroupVersion
+func setConfigDefaults(config *rest.Config) {
+	gv := healthv1.SchemeGroupVersion
 	config.GroupVersion = &gv
 	config.APIPath = "/apis"
-	config.NegotiatedSerializer = serializer.DirectCodecFactory{CodecFactory: scheme.Codecs}
+	if config.NegotiatedSerializer == nil {
+		config.NegotiatedSerializer = rest.CodecFactoryForGeneratedClient(scheme.Scheme, scheme.Codecs).WithoutConversion()
+	}
 
 	if config.UserAgent == "" {
 		config.UserAgent = rest.DefaultKubernetesUserAgent()
 	}
-
-	return nil
 }
 
 // RESTClient returns a RESTClient that is used to communicate
 // with API server by this client implementation.
-func (c *jentingV1Client) RESTClient() rest.Interface {
+func (c *JentingV1Client) RESTClient() rest.Interface {
 	if c == nil {
 		return nil
 	}

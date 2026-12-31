@@ -19,16 +19,18 @@ limitations under the License.
 package v1
 
 import (
-	v1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
-	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/client-go/tools/cache"
+	healthv1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
+	labels "k8s.io/apimachinery/pkg/labels"
+	listers "k8s.io/client-go/listers"
+	cache "k8s.io/client-go/tools/cache"
 )
 
 // HealthLister helps list Healths.
+// All objects returned here must be treated as read-only.
 type HealthLister interface {
 	// List lists all Healths in the indexer.
-	List(selector labels.Selector) (ret []*v1.Health, err error)
+	// Objects returned here must be treated as read-only.
+	List(selector labels.Selector) (ret []*healthv1.Health, err error)
 	// Healths returns an object that can list and get Healths.
 	Healths(namespace string) HealthNamespaceLister
 	HealthListerExpansion
@@ -36,59 +38,33 @@ type HealthLister interface {
 
 // healthLister implements the HealthLister interface.
 type healthLister struct {
-	indexer cache.Indexer
+	listers.ResourceIndexer[*healthv1.Health]
 }
 
 // NewHealthLister returns a new HealthLister.
 func NewHealthLister(indexer cache.Indexer) HealthLister {
-	return &healthLister{indexer: indexer}
-}
-
-// List lists all Healths in the indexer.
-func (s *healthLister) List(selector labels.Selector) (ret []*v1.Health, err error) {
-	err = cache.ListAll(s.indexer, selector, func(m interface{}) {
-		ret = append(ret, m.(*v1.Health))
-	})
-	return ret, err
+	return &healthLister{listers.New[*healthv1.Health](indexer, healthv1.Resource("health"))}
 }
 
 // Healths returns an object that can list and get Healths.
 func (s *healthLister) Healths(namespace string) HealthNamespaceLister {
-	return healthNamespaceLister{indexer: s.indexer, namespace: namespace}
+	return healthNamespaceLister{listers.NewNamespaced[*healthv1.Health](s.ResourceIndexer, namespace)}
 }
 
 // HealthNamespaceLister helps list and get Healths.
+// All objects returned here must be treated as read-only.
 type HealthNamespaceLister interface {
 	// List lists all Healths in the indexer for a given namespace.
-	List(selector labels.Selector) (ret []*v1.Health, err error)
+	// Objects returned here must be treated as read-only.
+	List(selector labels.Selector) (ret []*healthv1.Health, err error)
 	// Get retrieves the Health from the indexer for a given namespace and name.
-	Get(name string) (*v1.Health, error)
+	// Objects returned here must be treated as read-only.
+	Get(name string) (*healthv1.Health, error)
 	HealthNamespaceListerExpansion
 }
 
 // healthNamespaceLister implements the HealthNamespaceLister
 // interface.
 type healthNamespaceLister struct {
-	indexer   cache.Indexer
-	namespace string
-}
-
-// List lists all Healths in the indexer for a given namespace.
-func (s healthNamespaceLister) List(selector labels.Selector) (ret []*v1.Health, err error) {
-	err = cache.ListAllByNamespace(s.indexer, s.namespace, selector, func(m interface{}) {
-		ret = append(ret, m.(*v1.Health))
-	})
-	return ret, err
-}
-
-// Get retrieves the Health from the indexer for a given namespace and name.
-func (s healthNamespaceLister) Get(name string) (*v1.Health, error) {
-	obj, exists, err := s.indexer.GetByKey(s.namespace + "/" + name)
-	if err != nil {
-		return nil, err
-	}
-	if !exists {
-		return nil, errors.NewNotFound(v1.Resource("health"), name)
-	}
-	return obj.(*v1.Health), nil
+	listers.ResourceIndexer[*healthv1.Health]
 }
