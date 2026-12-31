@@ -15,7 +15,7 @@ COPY . .
 
 RUN go build -ldflags "-s -w" -o k8s-crd-example -v
 
-FROM alpine:3.8
+FROM alpine:3.25
 
 RUN apk add --update ca-certificates
 
