@@ -19,14 +19,14 @@ limitations under the License.
 package v1
 
 import (
-	"time"
+	context "context"
 
-	v1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
+	healthv1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
 	scheme "github.com/jenting/k8s-crd-example/pkg/client/clientset/versioned/scheme"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	types "k8s.io/apimachinery/pkg/types"
 	watch "k8s.io/apimachinery/pkg/watch"
-	rest "k8s.io/client-go/rest"
+	gentype "k8s.io/client-go/gentype"
 )
 
 // HealthsGetter has a method to return a HealthInterface.
@@ -37,138 +37,33 @@ type HealthsGetter interface {
 
 // HealthInterface has methods to work with Health resources.
 type HealthInterface interface {
-	Create(*v1.Health) (*v1.Health, error)
-	Update(*v1.Health) (*v1.Health, error)
-	Delete(name string, options *metav1.DeleteOptions) error
-	DeleteCollection(options *metav1.DeleteOptions, listOptions metav1.ListOptions) error
-	Get(name string, options metav1.GetOptions) (*v1.Health, error)
-	List(opts metav1.ListOptions) (*v1.HealthList, error)
-	Watch(opts metav1.ListOptions) (watch.Interface, error)
-	Patch(name string, pt types.PatchType, data []byte, subresources ...string) (result *v1.Health, err error)
+	Create(ctx context.Context, health *healthv1.Health, opts metav1.CreateOptions) (*healthv1.Health, error)
+	Update(ctx context.Context, health *healthv1.Health, opts metav1.UpdateOptions) (*healthv1.Health, error)
+	Delete(ctx context.Context, name string, opts metav1.DeleteOptions) error
+	DeleteWithResult(ctx context.Context, name string, opts metav1.DeleteOptions) (metav1.APIResult, error)
+	DeleteCollection(ctx context.Context, opts metav1.DeleteOptions, listOpts metav1.ListOptions) error
+	Get(ctx context.Context, name string, opts metav1.GetOptions) (*healthv1.Health, error)
+	List(ctx context.Context, opts metav1.ListOptions) (*healthv1.HealthList, error)
+	Watch(ctx context.Context, opts metav1.ListOptions) (watch.Interface, error)
+	Patch(ctx context.Context, name string, pt types.PatchType, data []byte, opts metav1.PatchOptions, subresources ...string) (result *healthv1.Health, err error)
 	HealthExpansion
 }
 
 // healths implements HealthInterface
 type healths struct {
-	client rest.Interface
-	ns     string
+	*gentype.ClientWithList[*healthv1.Health, *healthv1.HealthList]
 }
 
 // newHealths returns a Healths
-func newHealths(c *jentingV1Client, namespace string) *healths {
+func newHealths(c *JentingV1Client, namespace string) *healths {
 	return &healths{
-		client: c.RESTClient(),
-		ns:     namespace,
+		gentype.NewClientWithList[*healthv1.Health, *healthv1.HealthList](
+			"healths",
+			c.RESTClient(),
+			scheme.ParameterCodec,
+			namespace,
+			func() *healthv1.Health { return &healthv1.Health{} },
+			func() *healthv1.HealthList { return &healthv1.HealthList{} },
+		),
 	}
-}
-
-// Get takes name of the health, and returns the corresponding health object, and an error if there is any.
-func (c *healths) Get(name string, options metav1.GetOptions) (result *v1.Health, err error) {
-	result = &v1.Health{}
-	err = c.client.Get().
-		Namespace(c.ns).
-		Resource("healths").
-		Name(name).
-		VersionedParams(&options, scheme.ParameterCodec).
-		Do().
-		Into(result)
-	return
-}
-
-// List takes label and field selectors, and returns the list of Healths that match those selectors.
-func (c *healths) List(opts metav1.ListOptions) (result *v1.HealthList, err error) {
-	var timeout time.Duration
-	if opts.TimeoutSeconds != nil {
-		timeout = time.Duration(*opts.TimeoutSeconds) * time.Second
-	}
-	result = &v1.HealthList{}
-	err = c.client.Get().
-		Namespace(c.ns).
-		Resource("healths").
-		VersionedParams(&opts, scheme.ParameterCodec).
-		Timeout(timeout).
-		Do().
-		Into(result)
-	return
-}
-
-// Watch returns a watch.Interface that watches the requested healths.
-func (c *healths) Watch(opts metav1.ListOptions) (watch.Interface, error) {
-	var timeout time.Duration
-	if opts.TimeoutSeconds != nil {
-		timeout = time.Duration(*opts.TimeoutSeconds) * time.Second
-	}
-	opts.Watch = true
-	return c.client.Get().
-		Namespace(c.ns).
-		Resource("healths").
-		VersionedParams(&opts, scheme.ParameterCodec).
-		Timeout(timeout).
-		Watch()
-}
-
-// Create takes the representation of a health and creates it.  Returns the server's representation of the health, and an error, if there is any.
-func (c *healths) Create(health *v1.Health) (result *v1.Health, err error) {
-	result = &v1.Health{}
-	err = c.client.Post().
-		Namespace(c.ns).
-		Resource("healths").
-		Body(health).
-		Do().
-		Into(result)
-	return
-}
-
-// Update takes the representation of a health and updates it. Returns the server's representation of the health, and an error, if there is any.
-func (c *healths) Update(health *v1.Health) (result *v1.Health, err error) {
-	result = &v1.Health{}
-	err = c.client.Put().
-		Namespace(c.ns).
-		Resource("healths").
-		Name(health.Name).
-		Body(health).
-		Do().
-		Into(result)
-	return
-}
-
-// Delete takes name of the health and deletes it. Returns an error if one occurs.
-func (c *healths) Delete(name string, options *metav1.DeleteOptions) error {
-	return c.client.Delete().
-		Namespace(c.ns).
-		Resource("healths").
-		Name(name).
-		Body(options).
-		Do().
-		Error()
-}
-
-// DeleteCollection deletes a collection of objects.
-func (c *healths) DeleteCollection(options *metav1.DeleteOptions, listOptions metav1.ListOptions) error {
-	var timeout time.Duration
-	if listOptions.TimeoutSeconds != nil {
-		timeout = time.Duration(*listOptions.TimeoutSeconds) * time.Second
-	}
-	return c.client.Delete().
-		Namespace(c.ns).
-		Resource("healths").
-		VersionedParams(&listOptions, scheme.ParameterCodec).
-		Timeout(timeout).
-		Body(options).
-		Do().
-		Error()
-}
-
-// Patch applies the patch and returns the patched health.
-func (c *healths) Patch(name string, pt types.PatchType, data []byte, subresources ...string) (result *v1.Health, err error) {
-	result = &v1.Health{}
-	err = c.client.Patch(pt).
-		Namespace(c.ns).
-		Resource("healths").
-		SubResource(subresources...).
-		Name(name).
-		Body(data).
-		Do().
-		Into(result)
-	return
 }

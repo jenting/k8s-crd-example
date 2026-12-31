@@ -24,17 +24,17 @@ import (
 	testing "k8s.io/client-go/testing"
 )
 
-type FakejentingV1 struct {
+type FakeJentingV1 struct {
 	*testing.Fake
 }
 
-func (c *FakejentingV1) Healths(namespace string) v1.HealthInterface {
-	return &FakeHealths{c, namespace}
+func (c *FakeJentingV1) Healths(namespace string) v1.HealthInterface {
+	return newFakeHealths(c, namespace)
 }
 
 // RESTClient returns a RESTClient that is used to communicate
 // with API server by this client implementation.
-func (c *FakejentingV1) RESTClient() rest.Interface {
+func (c *FakeJentingV1) RESTClient() rest.Interface {
 	var ret *rest.RESTClient
 	return ret
 }

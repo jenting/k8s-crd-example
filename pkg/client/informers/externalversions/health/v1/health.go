@@ -19,24 +19,54 @@ limitations under the License.
 package v1
 
 import (
+	context "context"
 	time "time"
 
-	healthv1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
+	apishealthv1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
 	versioned "github.com/jenting/k8s-crd-example/pkg/client/clientset/versioned"
 	internalinterfaces "github.com/jenting/k8s-crd-example/pkg/client/informers/externalversions/internalinterfaces"
-	v1 "github.com/jenting/k8s-crd-example/pkg/client/listers/health/v1"
+	healthv1 "github.com/jenting/k8s-crd-example/pkg/client/listers/health/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
+	schema "k8s.io/apimachinery/pkg/runtime/schema"
 	watch "k8s.io/apimachinery/pkg/watch"
 	cache "k8s.io/client-go/tools/cache"
 )
 
 // HealthInformer provides access to a shared informer and lister for
-// Healths.
+// Healths. Prefer using the type-safe variant (see [TypedHealthInformer]).
 type HealthInformer interface {
 	Informer() cache.SharedIndexInformer
-	Lister() v1.HealthLister
+	Lister() healthv1.HealthLister
 }
+
+// TypedHealthInformer provides access to a shared informer and lister for
+// Healths, including the type-safe TypedInformer variant.
+// It is a superset of HealthInformer.
+type TypedHealthInformer interface {
+	Informer() cache.SharedIndexInformer
+	TypedInformer() HealthIndexInformer
+	Lister() healthv1.HealthLister
+}
+
+// HealthIndexInformer is a wrapper around the underlying [cache.SharedIndexInformer]
+// with type-safe variants of several methods.
+type HealthIndexInformer cache.TypedSharedIndexInformer[*apishealthv1.Health]
+
+// HealthHandlerFuncs is a specialization of [cache.TypedResourceEventHandlerFuncs] for Health.
+type HealthHandlerFuncs = cache.TypedResourceEventHandlerFuncs[*apishealthv1.Health]
+
+// HealthDetailedHandlerFuncs is a specialization of [cache.TypedResourceEventHandlerDetailedFuncs] for Health.
+type HealthDetailedHandlerFuncs = cache.TypedResourceEventHandlerDetailedFuncs[*apishealthv1.Health]
+
+// HealthFilteringHandler is a specialization of [cache.TypedFilteringResourceEventHandler] for Health.
+type HealthFilteringHandler = cache.TypedFilteringResourceEventHandler[*apishealthv1.Health]
+
+// HealthIndexers is a specialization of [cache.TypedIndexers] for Health.
+type HealthIndexers = cache.TypedIndexers[*apishealthv1.Health]
+
+// DeletedHealth is a specialization of [cache.DeletedObject] for Health.
+type DeletedHealth = cache.DeletedObject[*apishealthv1.Health]
 
 type healthInformer struct {
 	factory          internalinterfaces.SharedInformerFactory
@@ -47,43 +77,132 @@ type healthInformer struct {
 // NewHealthInformer constructs a new informer for Health type.
 // Always prefer using an informer factory to get a shared informer instead of getting an independent
 // one. This reduces memory footprint and number of connections to the server.
+// If you really need an independent one, prefer using the type-safe variant (see [NewTypedHealthInformer]).
 func NewHealthInformer(client versioned.Interface, namespace string, resyncPeriod time.Duration, indexers cache.Indexers) cache.SharedIndexInformer {
-	return NewFilteredHealthInformer(client, namespace, resyncPeriod, indexers, nil)
+	return NewHealthInformerWithOptions(client, namespace, internalinterfaces.InformerOptions{ResyncPeriod: resyncPeriod, Indexers: indexers})
+}
+
+// NewTypedHealthInformer constructs a new informer for Health type.
+// Always prefer using an informer factory to get a shared informer instead of getting an independent
+// one. This reduces memory footprint and number of connections to the server.
+func NewTypedHealthInformer(client versioned.Interface, namespace string, resyncPeriod time.Duration, indexers HealthIndexers) HealthIndexInformer {
+	return NewTypedHealthInformerWithOptions(client, namespace, internalinterfaces.InformerOptions{ResyncPeriod: resyncPeriod, Indexers: cache.TypedIndexersToIndexers(indexers)})
 }
 
 // NewFilteredHealthInformer constructs a new informer for Health type.
 // Always prefer using an informer factory to get a shared informer instead of getting an independent
 // one. This reduces memory footprint and number of connections to the server.
+// If you really need an independent one, prefer using the type-safe variant (see [NewTypedFilteredHealthInformer]).
 func NewFilteredHealthInformer(client versioned.Interface, namespace string, resyncPeriod time.Duration, indexers cache.Indexers, tweakListOptions internalinterfaces.TweakListOptionsFunc) cache.SharedIndexInformer {
-	return cache.NewSharedIndexInformer(
-		&cache.ListWatch{
-			ListFunc: func(options metav1.ListOptions) (runtime.Object, error) {
+	return NewTypedHealthInformerWithOptions(client, namespace, internalinterfaces.InformerOptions{ResyncPeriod: resyncPeriod, Indexers: indexers, TweakListOptions: tweakListOptions})
+}
+
+// NewTypedFilteredHealthInformer constructs a new informer for Health type.
+// Always prefer using an informer factory to get a shared informer instead of getting an independent
+// one. This reduces memory footprint and number of connections to the server.
+func NewTypedFilteredHealthInformer(client versioned.Interface, namespace string, resyncPeriod time.Duration, indexers HealthIndexers, tweakListOptions internalinterfaces.TweakListOptionsFunc) HealthIndexInformer {
+	return NewTypedHealthInformerWithOptions(client, namespace, internalinterfaces.InformerOptions{ResyncPeriod: resyncPeriod, Indexers: cache.TypedIndexersToIndexers(indexers), TweakListOptions: tweakListOptions})
+}
+
+// NewHealthInformerWithOptions constructs a new informer for Health type with additional options.
+// Always prefer using an informer factory to get a shared informer instead of getting an independent
+// one. This reduces memory footprint and number of connections to the server.
+// If you really need an independent one, prefer using the type-safe variant (see [NewTypedHealthInformerWithOptions]).
+func NewHealthInformerWithOptions(client versioned.Interface, namespace string, options internalinterfaces.InformerOptions) cache.SharedIndexInformer {
+	return NewTypedHealthInformerWithOptions(client, namespace, options)
+}
+
+// NewTypedHealthInformerWithOptions constructs a new informer for Health type with additional options.
+// Always prefer using an informer factory to get a shared informer instead of getting an independent
+// one. This reduces memory footprint and number of connections to the server.
+func NewTypedHealthInformerWithOptions(client versioned.Interface, namespace string, options internalinterfaces.InformerOptions) HealthIndexInformer {
+	gvr := schema.GroupVersionResource{Group: "jenting.io", Version: "v1", Resource: "healths"}
+	identifier := options.InformerName.WithResource(gvr)
+	tweakListOptions := options.TweakListOptions
+	return cache.NewTypedSharedIndexInformer[*apishealthv1.Health](cache.NewSharedIndexInformerWithOptions(
+		cache.ToListWatcherWithWatchListSemantics(&cache.ListWatch{
+			ListFunc: func(opts metav1.ListOptions) (runtime.Object, error) {
 				if tweakListOptions != nil {
-					tweakListOptions(&options)
+					tweakListOptions(&opts)
 				}
-				return client.jentingV1().Healths(namespace).List(options)
+				return client.JentingV1().Healths(namespace).List(context.Background(), opts)
 			},
-			WatchFunc: func(options metav1.ListOptions) (watch.Interface, error) {
+			WatchFunc: func(opts metav1.ListOptions) (watch.Interface, error) {
 				if tweakListOptions != nil {
-					tweakListOptions(&options)
+					tweakListOptions(&opts)
 				}
-				return client.jentingV1().Healths(namespace).Watch(options)
+				return client.JentingV1().Healths(namespace).Watch(context.Background(), opts)
 			},
+			ListWithContextFunc: func(ctx context.Context, opts metav1.ListOptions) (runtime.Object, error) {
+				if tweakListOptions != nil {
+					tweakListOptions(&opts)
+				}
+				return client.JentingV1().Healths(namespace).List(ctx, opts)
+			},
+			WatchFuncWithContext: func(ctx context.Context, opts metav1.ListOptions) (watch.Interface, error) {
+				if tweakListOptions != nil {
+					tweakListOptions(&opts)
+				}
+				return client.JentingV1().Healths(namespace).Watch(ctx, opts)
+			},
+		}, client),
+		&apishealthv1.Health{},
+		cache.SharedIndexInformerOptions{
+			ResyncPeriod: options.ResyncPeriod,
+			Indexers:     options.Indexers,
+			Identifier:   identifier,
 		},
-		&healthv1.Health{},
-		resyncPeriod,
-		indexers,
-	)
+	))
 }
 
 func (f *healthInformer) defaultInformer(client versioned.Interface, resyncPeriod time.Duration) cache.SharedIndexInformer {
-	return NewFilteredHealthInformer(client, f.namespace, resyncPeriod, cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc}, f.tweakListOptions)
+	return NewTypedHealthInformerWithOptions(client, f.namespace, internalinterfaces.InformerOptions{ResyncPeriod: resyncPeriod, Indexers: cache.Indexers{cache.NamespaceIndex: cache.MetaNamespaceIndexFunc}, InformerName: f.factory.InformerName(), TweakListOptions: f.tweakListOptions})
 }
 
 func (f *healthInformer) Informer() cache.SharedIndexInformer {
-	return f.factory.InformerFor(&healthv1.Health{}, f.defaultInformer)
+	return f.TypedInformer()
 }
 
-func (f *healthInformer) Lister() v1.HealthLister {
-	return v1.NewHealthLister(f.Informer().GetIndexer())
+func (f *healthInformer) TypedInformer() HealthIndexInformer {
+	return cache.NewTypedSharedIndexInformer[*apishealthv1.Health](f.factory.InformerFor(&apishealthv1.Health{}, f.defaultInformer))
+}
+
+func (f *healthInformer) Lister() healthv1.HealthLister {
+	return healthv1.NewHealthLister(f.Informer().GetIndexer())
+}
+
+// ToTypedHealthInformer converts an untyped informer into a TypedHealthInformer.
+//
+// WARNING: this conversion is only safe if the informer handles objects of type
+// *Health. If that is not the case, calling type-safe methods of the returned
+// TypedHealthInformer leads to runtime panics. A safer alternative is to pass
+// around a TypedHealthInformer instances that was obtained from a
+// SharedInformerFactory.
+func ToTypedHealthInformer(informer HealthInformer) TypedHealthInformer {
+	if informer, ok := informer.(TypedHealthInformer); ok {
+		return informer
+	}
+	return &healthTypedInformerAdapter{informer}
+}
+
+type healthTypedInformerAdapter struct {
+	HealthInformer
+}
+
+func (a *healthTypedInformerAdapter) TypedInformer() HealthIndexInformer {
+	return cache.NewTypedSharedIndexInformer[*apishealthv1.Health](a.Informer())
+}
+
+// ToHealthIndexInformer converts an untyped informer into a HealthIndexInformer.
+//
+// WARNING: this conversion is only safe if the informer handles objects of type
+// *Health. If that is not the case, calling type-safe methods of the returned
+// HealthIndexInformer leads to runtime panics. A safer alternative is to pass
+// around a HealthIndexInformer instances that was obtained from a
+// SharedInformerFactory.
+func ToHealthIndexInformer(informer cache.SharedIndexInformer) HealthIndexInformer {
+	if informer, ok := informer.(HealthIndexInformer); ok {
+		return informer
+	}
+	return cache.NewTypedSharedIndexInformer[*apishealthv1.Health](informer)
 }

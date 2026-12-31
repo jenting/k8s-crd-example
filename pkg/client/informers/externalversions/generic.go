@@ -19,7 +19,7 @@ limitations under the License.
 package externalversions
 
 import (
-	"fmt"
+	fmt "fmt"
 
 	v1 "github.com/jenting/k8s-crd-example/pkg/apis/health/v1"
 	schema "k8s.io/apimachinery/pkg/runtime/schema"
@@ -54,7 +54,7 @@ func (f *sharedInformerFactory) ForResource(resource schema.GroupVersionResource
 	switch resource {
 	// Group=jenting.io, Version=v1
 	case v1.SchemeGroupVersion.WithResource("healths"):
-		return &genericInformer{resource: resource.GroupResource(), informer: f.jenting().V1().Healths().Informer()}, nil
+		return &genericInformer{resource: resource.GroupResource(), informer: f.Jenting().V1().Healths().Informer()}, nil
 
 	}
 
