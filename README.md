@@ -8,12 +8,11 @@ An example of a custom Kubernetes controller that with HTTP router endpoint `/he
 
 ### Golang
 
-Ensure you got Go 1.11 installed with `go mod` support.
+Ensure you got the Go version in `go.mod` or newer installed.
 
 ```sh
 brew install go
-export GO111MODULE=on
-go mod vendor
+go mod download
 ```
 
 ### Docker
@@ -41,37 +40,21 @@ brew install kubernetes-cli
 Helm is required. You may download and install [the binary releases](https://github.com/helm/helm/releases), or install it via [Homebrew](https://brew.sh/).
 
 ```sh
-brew install kubernetes-helm
+brew install helm
 ```
 
-Tiller is required. You can install it via command.
+## Deploy container and helm chart
+
+1. Build the image, and make it available to your cluster (for example `kind load docker-image k8s-crd-example:latest`, or push it to a registry and set `image.repository`)
 
 ```sh
-kubectl -n kube-system create sa tiller
-kubectl create clusterrolebinding tiller --clusterrole cluster-admin --serviceaccount=kube-system:tiller
-helm init --service-account tiller
+docker build -t k8s-crd-example:latest .
 ```
 
-### Draft
-
-Draft is required. You may download and install [the binary releases](https://github.com/Azure/draft/releases), or install it via [Homebrew](https://brew.sh/).
+2. Install the chart
 
 ```sh
-brew tap azure/draft && brew install draft
-```
-
-## Deploy container and helm chart via Draft
-
-1. Set up draft (after Development environment are prepared)
-
-```sh
-draft init
-```
-
-2. To deploy the application to a Kubernetes dev sandbox, accessible using draft connect over a secured tunnel
-
-```sh
-draft up
+helm install health charts/go
 ```
 
 3. Show information
@@ -79,6 +62,12 @@ draft up
 ```sh
 helm list
 kubectl get all
+```
+
+4. Expose the application on `localhost:8888`
+
+```sh
+kubectl port-forward service/health-go 8888:80
 ```
 
 ## Test CRD behavior
@@ -127,5 +116,5 @@ curl -XPUT -i 'localhost:8888/health'
 ## Clean k8s enviroment
 
 ```sh
-draft delete
+helm uninstall health
 ```
